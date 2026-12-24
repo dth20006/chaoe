@@ -142,7 +142,7 @@ async def api_comments(request: Request):
     except Exception:
         data = {}
     text = str((data or {}).get("text", ""))
-    n = store.set_comments(text)
+    n = store.set_comments(text, multiline=(data or {}).get("multiline") is True)
     return {"ok": True, "count": n, "comments": store.comments_all()}
 
 

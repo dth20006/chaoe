@@ -50,7 +50,7 @@ Mở `http://IP:8000` trên trình duyệt:
 1. Đăng nhập bằng mật khẩu quản trị (in ra ở bước trên, hoặc xem lại: `cat ~/threads-auto/data/admin_password.txt`).
 2. **Tài khoản Threads**: nhập username + mật khẩu → Lưu cài đặt.
 3. **Thẻ / từ khoá**: mỗi dòng một thẻ (ví dụ `AIThreads`, `AI THREADS`).
-4. **Kho bình luận**: mỗi dòng một nội dung bạn đã soạn sẵn → Lưu kho bình luận.
+4. **Kho bình luận**: dán cả nội dung nhiều dòng vào một khối. Nếu có nhiều bình luận, ngăn cách các khối bằng một dòng chỉ có `---` → Lưu kho bình luận.
 5. **Thời gian & giới hạn**: đặt khoảng nghỉ và giới hạn cho hợp lý.
 6. Bấm **Bật hoạt động**. → Trạng thái chuyển sang "đang chạy" / "chờ vòng sau".
 7. Nếu Threads hỏi mã 2FA, log sẽ báo → nhập mã vào ô **Xác minh 2FA** → Gửi mã.
@@ -71,7 +71,7 @@ sudo journalctl -u threads-auto -f     # xem log trực tiếp
 |---|---|
 | username / password | tài khoản Threads dùng để đăng nhập trên trình duyệt của máy chủ |
 | Thẻ / từ khoá | thẻ không dấu cách → tìm hashtag (`#AIThreads`); có dấu cách → tìm cụm từ (`AI THREADS`) |
-| Kho bình luận | mỗi dòng 1 bình luận; tool xoay vòng đều (ưu tiên bình luận ít dùng nhất) |
+| Kho bình luận | mỗi khối 1 bình luận; tách các khối bằng dòng `---` |
 | Nghỉ ngẫu nhiên min / max | thời gian chờ ngẫu nhiên giữa 2 bình luận (giây) |
 | Giữa 2 vòng quét | sau khi xong 1 vòng, nghỉ bao lâu rồi quét lại (giây) |
 | Bình luận tối đa mỗi vòng / mỗi giờ | giới hạn an toàn |

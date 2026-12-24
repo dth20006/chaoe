@@ -98,9 +98,9 @@
     </div>
 
     <div class="card">
-      <h2>Kho bình luận soạn sẵn (mỗi dòng một bình luận)</h2>
-      <textarea id="f-comments" placeholder="Mỗi dòng một nội dung bình luận..."></textarea>
-      <div class="hint">Tool sẽ xoay vòng đều: bài sau dùng bình luận ít dùng nhất. Đã dùng: <span id="cmt-used-info"></span></div>
+      <h2>Kho bình luận soạn sẵn (hỗ trợ nhiều dòng)</h2>
+      <textarea id="f-comments" placeholder="Dán nguyên nội dung một bình luận, kể cả nhiều dòng..."></textarea>
+      <div class="hint">Mỗi khối là một bình luận; dùng một dòng chỉ có --- để tách các bình luận khác nhau. Đã dùng: <span id="cmt-used-info"></span></div>
       <div class="bar"><button onclick="saveComments()">Lưu kho bình luận</button></div>
     </div>
 
@@ -216,7 +216,7 @@ function renderState(d) {
   document.getElementById('f-headless').value = s.headless === '1' ? '1' : '0';
 
   const comments = d.comments || [];
-  document.getElementById('f-comments').value = comments.map(c => c.text).join('\n');
+  document.getElementById('f-comments').value = comments.map(c => c.text).join('\n---\n');
   const used = comments.reduce((a, c) => a + (c.used_count || 0), 0);
   document.getElementById('cmt-used-info').textContent = comments.length + ' bình luận, tổng lượt dùng ' + used;
 
@@ -296,7 +296,7 @@ async function saveSettings() {
 
 async function saveComments() {
   const text = document.getElementById('f-comments').value;
-  await api('/api/comments', { method: 'POST', body: JSON.stringify({ text }) });
+  await api('/api/comments', { method: 'POST', body: JSON.stringify({ text, multiline: true }) });
   await refresh();
 }
 

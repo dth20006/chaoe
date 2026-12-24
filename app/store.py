@@ -136,8 +136,14 @@ class Store:
             finally:
                 c.close()
 
-    def set_comments(self, text_block: str) -> int:
-        lines = [ln.strip() for ln in text_block.splitlines() if ln.strip()]
+    def set_comments(self, text_block: str, multiline: bool = False) -> int:
+        if multiline:
+            # Only a standalone separator splits the pasted block.
+            normalized = text_block.replace("\r\n", "\n").replace("\r", "\n")
+            chunks = re.split(r"(?m)^---[ \t]*$", normalized)
+        else:
+            chunks = text_block.splitlines()
+        lines = [chunk.strip() for chunk in chunks if chunk.strip()]
         seen = set()
         uniq = []
         for ln in lines:
