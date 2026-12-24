@@ -1,5 +1,3 @@
-> **Lưu ý cho repo public:** GitHub Actions hiện chỉ kiểm tra cú pháp, không đăng nhập hoặc bình luận. Không đưa cookie, mật khẩu, OTP hay cơ sở dữ liệu lên GitHub. Xem [hướng dẫn GitHub Actions đã cập nhật](HUONG-DAN-GITHUB-ACTIONS.md).
-
 # Threads Auto — quét bài theo thẻ & bình luận tự động
 
 Tool chạy trên web (dashboard) + trình duyệt tự động:

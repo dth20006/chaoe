@@ -1,0 +1,76 @@
+name: Threads Auto
+
+on:
+  schedule:
+    # Mỗi giờ 1 lần (phút 23, giờ UTC). Muốn dày hơn: đổi thành "*/30 * * * *"
+    - cron: "23 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: threads-auto
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Lấy code
+        uses: actions/checkout@v4
+
+      - name: Khôi phục dữ liệu lần chạy trước
+        continue-on-error: true
+        run: |
+          git fetch origin state --depth=1 || true
+          git checkout origin/state -- data/threads.db data/state.json || true
+
+      - name: Cài Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-actions.txt
+
+      - name: Cache Chromium của Playwright
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: pw-chromium-${{ runner.os }}-1
+
+      - name: Cài thư viện
+        run: |
+          pip install -r requirements-actions.txt
+          python -m playwright install chromium
+
+      - name: Chạy một vòng quét
+        env:
+          TA_USERNAME: ${{ secrets.TA_USERNAME }}
+          TA_PASSWORD: ${{ secrets.TA_PASSWORD }}
+          TA_COOKIE: ${{ secrets.TA_COOKIE }}
+          TA_SESSION_ID: ${{ secrets.TA_SESSION_ID }}
+          TA_TOTP_SECRET: ${{ secrets.TA_TOTP_SECRET }}
+          TA_TAGS: ${{ secrets.TA_TAGS }}
+          TA_COMMENTS: ${{ secrets.TA_COMMENTS }}
+          TA_MAX_PER_SCAN: ${{ secrets.TA_MAX_PER_SCAN }}
+          TA_MAX_PER_HOUR: ${{ secrets.TA_MAX_PER_HOUR }}
+          TA_MIN_DELAY: ${{ secrets.TA_MIN_DELAY }}
+          TA_MAX_DELAY: ${{ secrets.TA_MAX_DELAY }}
+          TA_PROFILE_DIR: /tmp/threads-profile
+        run: python run_once.py
+
+      - name: Lưu dữ liệu cho lần chạy sau
+        if: always()
+        run: |
+          git config user.name "threads-auto"
+          git config user.email "actions@users.noreply.github.com"
+          git add -f data/threads.db || true
+          if [ -f data/state.json ]; then git add -f data/state.json; fi
+          if git diff --cached --quiet; then
+            echo "Không có thay đổi dữ liệu."
+            exit 0
+          fi
+          git commit -m "state $(date -u +%FT%TZ)"
+          git push --force origin HEAD:state

@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Threads Auto — Bảng điều khiển</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #0f1218; color: #e8eaed; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 18px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: #8a93a6; font-size: 13px; margin-bottom: 18px; }
+  .card { background: #161b24; border: 1px solid #232b38; border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+  .card h2 { font-size: 15px; margin: 0 0 12px; color: #cfd6e4; }
+  label { display: block; font-size: 12px; color: #9aa5b8; margin: 10px 0 5px; }
+  input[type=text], input[type=password], input[type=number], textarea {
+    width: 100%; background: #0d1117; color: #e8eaed; border: 1px solid #2a3342; border-radius: 8px;
+    padding: 9px 11px; font-size: 14px; font-family: inherit;
+  }
+  textarea { resize: vertical; min-height: 110px; line-height: 1.45; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; }
+  .row > div { flex: 1 1 150px; }
+  button {
+    background: #2563eb; color: #fff; border: 0; border-radius: 8px; padding: 9px 16px;
+    font-size: 14px; cursor: pointer; font-family: inherit;
+  }
+  button:hover { background: #1d4ed8; }
+  button.ghost { background: #232b38; }
+  button.danger { background: #b91c1c; }
+  .bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+  .pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; background: #232b38; }
+  .pill.ok { background: #14532d; color: #86efac; }
+  .pill.warn { background: #78350f; color: #fcd34d; }
+  .pill.err { background: #7f1d1d; color: #fca5a5; }
+  #logs { background: #0a0e14; border-radius: 8px; padding: 10px; font-family: ui-monospace, Consolas, monospace;
+    font-size: 12px; max-height: 320px; overflow-y: auto; white-space: pre-wrap; word-break: break-word; }
+  .log-info { color: #9ecbff; }
+  .log-warn { color: #ffd479; }
+  .log-error { color: #ff8f8f; }
+  #login { max-width: 380px; margin: 12vh auto 0; }
+  .hidden { display: none; }
+  .hint { font-size: 12px; color: #7d8799; margin-top: 6px; line-height: 1.5; }
+  .stat { display: inline-block; margin-right: 18px; font-size: 13px; color: #b9c2d3; }
+  .stat b { color: #fff; font-size: 17px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div id="login" class="card">
+    <h1>Threads Auto</h1>
+    <div class="sub">Nhập mật khẩu quản trị để vào bảng điều khiển</div>
+    <input type="password" id="admin-pw" placeholder="Mật khẩu quản trị">
+    <div class="bar"><button onclick="doLogin()">Đăng nhập</button></div>
+    <div class="hint" id="login-msg"></div>
+  </div>
+
+  <div id="main" class="hidden">
+    <h1>Threads Auto</h1>
+    <div class="sub">Quét bài theo thẻ → bình luận tự động (xoay vòng + khoảng cách ngẫu nhiên)</div>
+
+    <div class="card">
+      <h2>Trạng thái</h2>
+      <div>
+        <span class="stat">Trạng thái: <b id="st-status">—</b></span>
+        <span class="stat">Đã gặp: <b id="st-seen">0</b></span>
+        <span class="stat">Đã bình luận: <b id="st-commented">0</b></span>
+        <span class="stat">Lỗi: <b id="st-errors">0</b></span>
+      </div>
+      <div class="bar">
+        <button id="btn-toggle" onclick="toggleEnabled()">Bật hoạt động</button>
+        <button class="ghost" onclick="refresh()">Làm mới</button>
+        <button class="ghost" onclick="logout()">Đăng xuất</button>
+      </div>
+      <div class="hint" id="last-error"></div>
+    </div>
+
+    <div class="card">
+      <h2>Tài khoản Threads</h2>
+      <div class="row">
+        <div>
+          <label>Tên đăng nhập (username)</label>
+          <input type="text" id="f-username" autocomplete="off">
+        </div>
+        <div>
+          <label>Mật khẩu</label>
+          <input type="password" id="f-password" autocomplete="off">
+        </div>
+      </div>
+      <div class="hint">Tài khoản dùng để đăng nhập threads.com trên trình duyệt của máy chủ.</div>
+    </div>
+
+    <div class="card">
+      <h2>Thẻ / từ khoá cần quét</h2>
+      <textarea id="f-tags" placeholder="Mỗi dòng một thẻ, ví dụ:&#10;AIThreads&#10;AI THREADS"></textarea>
+      <div class="hint">Mỗi dòng một thẻ. Thẻ không có dấu cách sẽ tìm dạng hashtag (#AIThreads); thẻ có dấu cách sẽ tìm theo cụm từ (AI THREADS).</div>
+    </div>
+
+    <div class="card">
+      <h2>Kho bình luận soạn sẵn (mỗi dòng một bình luận)</h2>
+      <textarea id="f-comments" placeholder="Mỗi dòng một nội dung bình luận..."></textarea>
+      <div class="hint">Tool sẽ xoay vòng đều: bài sau dùng bình luận ít dùng nhất. Đã dùng: <span id="cmt-used-info"></span></div>
+      <div class="bar"><button onclick="saveComments()">Lưu kho bình luận</button></div>
+    </div>
+
+    <div class="card">
+      <h2>Thời gian &amp; giới hạn</h2>
+      <div class="row">
+        <div>
+          <label>Nghỉ ngẫu nhiên tối thiểu (giây)</label>
+          <input type="number" id="f-mindelay" min="5">
+        </div>
+        <div>
+          <label>Nghỉ ngẫu nhiên tối đa (giây)</label>
+          <input type="number" id="f-maxdelay" min="5">
+        </div>
+        <div>
+          <label>Giữa 2 vòng quét (giây)</label>
+          <input type="number" id="f-scaninterval" min="30">
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label>Bình luận tối đa mỗi vòng</label>
+          <input type="number" id="f-maxperscan" min="1">
+        </div>
+        <div>
+          <label>Bình luận tối đa mỗi giờ</label>
+          <input type="number" id="f-maxperhour" min="1">
+        </div>
+        <div>
+          <label>Hiển thị trình duyệt (headless)</label>
+          <select id="f-headless" style="width:100%;padding:9px;border-radius:8px;background:#0d1117;color:#e8eaed;border:1px solid #2a3342;">
+            <option value="1">Ẩn (chạy nền)</option>
+            <option value="0">Hiện cửa sổ</option>
+          </select>
+        </div>
+      </div>
+      <div class="bar"><button onclick="saveSettings()">Lưu cài đặt</button></div>
+    </div>
+
+    <div class="card">
+      <h2>Xác minh 2FA (nếu Threads hỏi mã)</h2>
+      <div class="row">
+        <div>
+          <label>Mã xác minh</label>
+          <input type="text" id="f-otp" placeholder="Ví dụ: 123456">
+        </div>
+        <div style="display:flex;align-items:flex-end;">
+          <button onclick="sendOtp()">Gửi mã</button>
+        </div>
+      </div>
+      <div class="hint">Khi log báo "yêu cầu mã xác minh 2FA", nhập mã ở đây rồi bấm Gửi mã.</div>
+    </div>
+
+    <div class="card">
+      <h2>Nhật ký hoạt động</h2>
+      <div id="logs"></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+let sinceId = 0;
+let state = null;
+
+async function api(path, opts) {
+  const res = await fetch(path, Object.assign({
+    headers: { 'Content-Type': 'application/json' }
+  }, opts || {}));
+  if (res.status === 401) { showLogin(); throw new Error('401'); }
+  if (!res.ok) { throw new Error('HTTP ' + res.status); }
+  return res.json();
+}
+
+function showLogin() {
+  document.getElementById('login').classList.remove('hidden');
+  document.getElementById('main').classList.add('hidden');
+}
+function showMain() {
+  document.getElementById('login').classList.add('hidden');
+  document.getElementById('main').classList.remove('hidden');
+}
+
+async function doLogin() {
+  const pw = document.getElementById('admin-pw').value;
+  const res = await fetch('/api/login', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ password: pw })
+  });
+  if (res.ok) { await refresh(); }
+  else { document.getElementById('login-msg').textContent = 'Sai mật khẩu.'; }
+}
+
+async function logout() {
+  await fetch('/api/logout', { method: 'POST' });
+  showLogin();
+}
+
+function setVal(id, v) { document.getElementById(id).value = v == null ? '' : v; }
+
+function renderState(d) {
+  state = d;
+  showMain();
+  const s = d.settings || {};
+  setVal('f-username', s.threads_username);
+  setVal('f-password', s.threads_password);
+  setVal('f-tags', s.tags);
+  setVal('f-mindelay', s.min_delay);
+  setVal('f-maxdelay', s.max_delay);
+  setVal('f-scaninterval', s.scan_interval);
+  setVal('f-maxperscan', s.max_per_scan);
+  setVal('f-maxperhour', s.max_per_hour);
+  document.getElementById('f-headless').value = s.headless === '1' ? '1' : '0';
+
+  const comments = d.comments || [];
+  document.getElementById('f-comments').value = comments.map(c => c.text).join('\n');
+  const used = comments.reduce((a, c) => a + (c.used_count || 0), 0);
+  document.getElementById('cmt-used-info').textContent = comments.length + ' bình luận, tổng lượt dùng ' + used;
+
+  document.getElementById('st-status').textContent = statusText(d.status);
+  document.getElementById('st-seen').textContent = d.stats ? d.stats.posts_seen : 0;
+  document.getElementById('st-commented').textContent = d.stats ? d.stats.commented : 0;
+  document.getElementById('st-errors').textContent = d.stats ? d.stats.errors : 0;
+  document.getElementById('last-error').textContent = d.last_error ? ('Lỗi gần nhất: ' + d.last_error) : '';
+
+  const btn = document.getElementById('btn-toggle');
+  btn.textContent = s.enabled === '1' ? 'Tạm dừng' : 'Bật hoạt động';
+  btn.className = s.enabled === '1' ? 'danger' : '';
+
+  renderLogs(d.logs || [], true);
+}
+
+function statusText(st) {
+  const map = {
+    stopped: 'đã dừng', starting: 'đang khởi động', running: 'đang chạy',
+    idle: 'chờ vòng sau', paused: 'tạm dừng', error: 'lỗi', need_login: 'cần đăng nhập'
+  };
+  return map[st] || st || '—';
+}
+
+function renderLogs(logs, reset) {
+  const el = document.getElementById('logs');
+  if (reset) el.innerHTML = '';
+  for (const l of logs) {
+    if (l.id <= sinceId) continue;
+    sinceId = Math.max(sinceId, l.id);
+    const div = document.createElement('div');
+    div.className = 'log-' + l.level;
+    div.textContent = '[' + (l.ts || '').slice(11, 19) + '] ' + l.message;
+    el.appendChild(div);
+  }
+  el.scrollTop = el.scrollHeight;
+}
+
+async function refresh() {
+  try {
+    const d = await api('/api/state');
+    sinceId = 0;
+    document.getElementById('logs').innerHTML = '';
+    renderState(d);
+  } catch (e) { /* 401 handled */ }
+}
+
+async function poll() {
+  if (document.getElementById('main').classList.contains('hidden')) return;
+  try {
+    const d = await api('/api/tail?since=' + sinceId);
+    document.getElementById('st-status').textContent = statusText(d.status);
+    document.getElementById('st-seen').textContent = d.stats.posts_seen;
+    document.getElementById('st-commented').textContent = d.stats.commented;
+    document.getElementById('st-errors').textContent = d.stats.errors;
+    document.getElementById('last-error').textContent = d.last_error ? ('Lỗi gần nhất: ' + d.last_error) : '';
+    renderLogs(d.logs || [], false);
+  } catch (e) { /* ignore */ }
+}
+setInterval(poll, 4000);
+
+async function saveSettings() {
+  const body = {
+    threads_username: document.getElementById('f-username').value.trim(),
+    threads_password: document.getElementById('f-password').value,
+    tags: document.getElementById('f-tags').value,
+    min_delay: document.getElementById('f-mindelay').value,
+    max_delay: document.getElementById('f-maxdelay').value,
+    scan_interval: document.getElementById('f-scaninterval').value,
+    max_per_scan: document.getElementById('f-maxperscan').value,
+    max_per_hour: document.getElementById('f-maxperhour').value,
+    headless: document.getElementById('f-headless').value
+  };
+  await api('/api/settings', { method: 'POST', body: JSON.stringify(body) });
+  await refresh();
+}
+
+async function saveComments() {
+  const text = document.getElementById('f-comments').value;
+  await api('/api/comments', { method: 'POST', body: JSON.stringify({ text }) });
+  await refresh();
+}
+
+async function toggleEnabled() {
+  const cur = state && state.settings ? state.settings.enabled : '0';
+  const next = cur === '1' ? '0' : '1';
+  await api('/api/settings', { method: 'POST', body: JSON.stringify({ enabled: next }) });
+  await refresh();
+}
+
+async function sendOtp() {
+  const code = document.getElementById('f-otp').value.trim();
+  if (!code) return;
+  await api('/api/otp', { method: 'POST', body: JSON.stringify({ code }) });
+  document.getElementById('f-otp').value = '';
+}
+
+(async function () {
+  try { await refresh(); } catch (e) { showLogin(); }
+})();
+</script>
+</body>
+</html>
