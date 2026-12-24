@@ -237,6 +237,7 @@ class ThreadsBot:
                         self.log("info", "Đăng nhập 2FA thành công.")
                         return True
 
+            await self._log_login_diagnostic(page)
             self.log(
                 "error",
                 "Đăng nhập Threads thất bại. Kiểm tra tài khoản/mật khẩu, hoặc tắt headless để xem màn hình.",
@@ -250,6 +251,40 @@ class ThreadsBot:
                 await page.close()
             except Exception:
                 pass
+
+    async def _log_login_diagnostic(self, page):
+        """Log only a fixed category, never page text, credentials, or session values."""
+        try:
+            body = (await page.inner_text("body", timeout=3000))[:10000].casefold()
+            if any(word in body for word in (
+                "incorrect password", "wrong password", "password you entered is incorrect",
+                "mật khẩu không đúng", "mật khẩu không chính xác",
+            )):
+                category = "Trang đăng nhập có thông báo mật khẩu không đúng."
+            elif any(word in body for word in (
+                "captcha", "verify you're human", "confirm you're human",
+                "access denied", "unusual activity", "suspicious activity",
+                "verify your identity", "confirm your identity", "xác minh danh tính",
+                "hoạt động đáng ngờ", "kiểm tra bảo mật",
+            )):
+                category = "Trang hiển thị yêu cầu kiểm tra bảo mật hoặc hạn chế truy cập."
+            elif any(word in body for word in (
+                "try again later", "too many attempts", "rate limit", "thử lại sau",
+                "quá nhiều lần thử",
+            )):
+                category = "Trang yêu cầu thử lại sau hoặc giới hạn số lần thử."
+            elif any(word in body for word in (
+                "two-factor authentication", "security code", "verification code",
+                "xác thực hai yếu tố", "mã bảo mật", "mã xác minh",
+            )):
+                category = "Trang hiển thị bước xác minh; chưa xác nhận được đăng nhập."
+            elif await page.locator('input[type="password"]').first.is_visible():
+                category = "Trang vẫn hiển thị biểu mẫu đăng nhập; chưa xác nhận được phiên."
+            else:
+                category = "Không nhận diện được thông báo lỗi; chưa xác nhận được phiên."
+        except Exception:
+            category = "Không đọc được trạng thái trang đăng nhập."
+        self.log("warn", "Chẩn đoán đăng nhập: " + category)
 
     async def _dismiss_dialogs(self, page):
         for txt in ("Not now", "Not Now", "Không phải bây giờ", "Để sau", "Skip"):
